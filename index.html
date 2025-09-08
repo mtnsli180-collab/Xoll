@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لعبة XO الذكية - ثناوي</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-color: #667eea;
+            --secondary-color: #764ba2;
+            --x-color: #ff4757;
+            --o-color: #2ed573;
+            --bg-color: #f5f6fa;
+            --text-color: #2f3542;
+            --cell-size: 100px;
+            --transition-speed: 0.3s;
+        }
+
+        .dark-mode {
+            --primary-color: #8a7eea;
+            --secondary-color: #6a5ba2;
+            --bg-color: #1e272e;
+            --text-color: #f5f6fa;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            transition: background var(--transition-speed), color var(--transition-speed), transform var(--transition-speed);
+        }
+        
+        body {
+            background: var(--bg-color);
+            color: var(--text-color);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+        
+        /* شاشة التحميل */
+        .loader-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            transition: opacity 0.5s ease-out;
+        }
+        
+        .loader {
+            width: 60px;
+            height: 60px;
+            position: relative;
+        }
+        
+        .loader:before, .loader:after {
+            content: '';
+            position: absolute;
+            border-radius: 50%;
+            border: 5px solid transparent;
+            border-top-color: white;
+            animation: spin 1.5s linear infinite;
+        }
+        
+        .loader:before {
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+        }
+        
+        .loader:after {
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            bottom: 10px;
+            border-top-color: #ffdd59;
+            animation: spin 2s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .loader-text {
+            color: white;
+            font-size: 1.5rem;
+            margin-top: 20px;
+            text-align: center;
+        }
+        
+        .loader-progress {
+            width: 200px;
+            height: 10px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            margin-top: 20px;
+            overflow: hidden;
+        }
+        
+        .loader-progress-bar {
+            height: 100%;
+            width: 0%;
+            background: #ffdd59;
+            border-radius: 10px;
+            transition: width 0.3s ease;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+        
+        .container.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+            animation: titleGlow 3s infinite alternate;
+        }
+        
+        @keyframes titleGlow {
+            0% { text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1); }
+            100% { text-shadow: 0 0 15px var(--primary-color), 0 0 20px var(--secondary-color); }
+        }
+        
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .theme-toggle {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            border: none;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            color: white;
+            font-size: 1.2rem;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .score-board {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            background: rgba(0, 0, 0, 0.05);
+            padding: 15px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .score-board::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--x-color), var(--o-color));
+            animation: scoreLine 3s infinite linear;
+        }
+        
+        @keyframes scoreLine {
+            0% { background-position: -100% 0; }
+            100% { background-position: 200% 0; }
+        }
+        
+        .score {
+            font-size: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .score-icon {
+            font-size: 1.8rem;
+            margin-bottom: 5px;
+        }
+        
+        .x-score .score-icon {
+            color: var(--x-color);
+        }
+        
+        .o-score .score-icon {
+            color: var(--o-color);
+        }
+        
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-gap: 10px;
+            margin-bottom: 30px;
+            position: relative;
+            perspective: 1000px;
+        }
+        
+        .cell {
+            aspect-ratio: 1/1;
+            background: rgba(0, 0, 0, 0.05);
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            transform-style: preserve-3d;
+        }
+        
+        .cell::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(0,0,0,0.1));
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .cell:hover::before {
+            opacity: 1;
+        }
+        
+        .cell:active {
+            transform: scale(0.95) rotate3d(1, 1, 0, 10deg);
+        }
+        
+        .cell.x {
+            color: var(--x-color);
+            animation: xAppear 0.5s ease-out;
+        }
+        
+        .cell.o {
+            color: var(--o-color);
+            animation: oAppear 0.5s ease-out;
+        }
+        
+        @keyframes xAppear {
+            0% { transform: scale(0.5) rotateY(90deg); opacity: 0; }
+            100% { transform: scale(1) rotateY(0); opacity: 1; }
+        }
+        
+        @keyframes oAppear {
+            0% { transform: scale(0.5) rotateX(90deg); opacity: 0; }
+            100% { transform: scale(1) rotateX(0); opacity: 1; }
+        }
+        
+        .status {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            background: rgba(0, 0, 0, 0.05);
+            padding: 15px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .status::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary-color), transparent);
+            animation: statusPulse 2s infinite;
+        }
+        
+        @keyframes statusPulse {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+        
+        button {
+            padding: 15px 25px;
+            border: none;
+            border-radius: 15px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: 0.5s;
+        }
+        
+        button:hover::before {
+            left: 100%;
+        }
+        
+        button:active {
+            transform: scale(0.95);
+        }
+        
+        #reset {
+            background: linear-gradient(135deg, #ffa502, #ff6348);
+            color: white;
+        }
+        
+        #new-game {
+            background: linear-gradient(135deg, #3742fa, #2ed573);
+            color: white;
+        }
+        
+        #share {
+            background: linear-gradient(135deg, #8e44ad, #3498db);
+            color: white;
+        }
+        
+        #credits {
+            background: linear-gradient(135deg, #16a085, #27ae60);
+            color: white;
+        }
+        
+        .ai-controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+        
+        .ai-btn {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+        }
+        
+        .ai-btn.active {
+            background: linear-gradient(135deg, #2ed573, #27ae60);
+            box-shadow: 0 0 15px rgba(46, 213, 115, 0.5);
+        }
+        
+        .win {
+            animation: winPulse 1s infinite;
+            background: rgba(46, 213, 115, 0.2) !important;
+            box-shadow: 0 0 20px rgba(46, 213, 115, 0.5);
+        }
+        
+        @keyframes winPulse {
+            0% { transform: scale(1); box-shadow: 0 0 10px rgba(46, 213, 115, 0.5); }
+            50% { transform: scale(1.05); box-shadow: 0 0 20px rgba(46, 213, 115, 0.8); }
+            100% { transform: scale(1); box-shadow: 0 0 10px rgba(46, 213, 115, 0.5); }
+        }
+        
+        .difficulty {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        
+        .difficulty-btn {
+            background: rgba(0, 0, 0, 0.1);
+            color: var(--text-color);
+            padding: 10px 15px;
+        }
+        
+        .difficulty-btn.active {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            box-shadow: 0 0 15px var(--primary-color);
+        }
+        
+        .modes {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        
+        .mode-btn {
+            background: rgba(0, 0, 0, 0.1);
+            color: var(--text-color);
+            padding: 10px 15px;
+        }
+        
+        .mode-btn.active {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            box-shadow: 0 0 15px var(--primary-color);
+        }
+        
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            background: #ff4757;
+            opacity: 0;
+            pointer-events: none;
+            animation: confettiFall 5s linear forwards;
+            z-index: 1000;
+        }
+        
+        @keyframes confettiFall {
+            0% {
+                transform: translateY(-100px) rotate(0deg) translateX(0);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(100vh) rotate(360deg) translateX(calc(100px * var(--drift)));
+                opacity: 0;
+            }
+        }
+        
+        .particle {
+            position: fixed;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 1000;
+            animation: particleFloat 3s ease-out forwards;
+        }
+        
+        @keyframes particleFloat {
+            0% {
+                transform: translate(0, 0) scale(0);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(var(--tx), var(--ty)) scale(1);
+                opacity: 0;
+            }
+        }
+        
+        .thinking {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.5rem;
+            border-radius: 15px;
+            z-index: 10;
+            animation: thinkingPulse 1.5s infinite;
+        }
+        
+        @keyframes thinkingPulse {
+            0% { opacity: 0.7; }
+            50% { opacity: 1; }
+            100% { opacity: 0.7; }
+        }
+        
+        .tutorial {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            z-index: 100;
+        }
+        
+        .tutorial-content {
+            position: fixed;
+            bottom: 80px;
+            right: 20px;
+            background: var(--bg-color);
+            color: var(--text-color);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            max-width: 300px;
+            z-index: 100;
+            transform: translateY(20px);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s;
+        }
+        
+        .tutorial-content.show {
+            transform: translateY(0);
+            opacity: 1;
+            pointer-events: all;
+        }
+        
+        /* تصميم نافذة المصمم */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        
+        .modal.show {
+            opacity: 1;
+            pointer-events: all;
+        }
+        
+        .modal-content {
+            background: var(--bg-color);
+            color: var(--text-color);
+            padding: 30px;
+            border-radius: 20px;
+            max-width: 400px;
+            width: 90%;
+            text-align: center;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
+            transform: translateY(30px);
+            transition: transform 0.3s;
+            position: relative;
+        }
+        
+        .modal.show .modal-content {
+            transform: translateY(0);
+        }
+        
+        .modal-close {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(0, 0, 0, 0.1);
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .modal-close:hover {
+            background: rgba(0, 0, 0, 0.2);
+            transform: rotate(90deg);
+        }
+        
+        .designer-avatar {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            margin: 0 auto 20px;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            color: white;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+        }
+        
+        .designer-name {
+            font-size: 1.8rem;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .designer-title {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            color: var(--primary-color);
+        }
+        
+        .designer-description {
+            margin-bottom: 25px;
+            line-height: 1.6;
+        }
+        
+        .social-links {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .social-link {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            text-decoration: none;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .social-link:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+        }
+        
+        @media (max-width: 500px) {
+            h1 {
+                font-size: 2rem;
+            }
+            
+            .cell {
+                font-size: 2.5rem;
+            }
+            
+            button {
+                padding: 12px 20px;
+                font-size: 1rem;
+            }
+            
+            .score {
+                font-size: 1.2rem;
+            }
+            
+            .modal-content {
+                padding: 20px;
+            }
+            
+            .designer-avatar {
+                width: 100px;
+                height: 100px;
+                font-size: 2.5rem;
+            }
+            
+            .designer-name {
+                font-size: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- شاشة التحميل -->
+    <div class="loader-container" id="loader">
+        <div class="loader"></div>
+        <div class="loader-text">جاري تحميل اللعبة...</div>
+        <div class="loader-progress">
+            <div class="loader-progress-bar" id="progress-bar"></div>
+        </div>
+    </div>
+
+    <div class="container" id="game-container">
+        <div class="header">
+            <h1>لعبة X.O الذكية - </h1>
+            <button class="theme-toggle" id="theme-toggle">
+                <i class="fas fa-moon"></i>
+            </button>
+        </div>
+        
+        <div class="score-board">
+            <div class="score x-score">
+                <div class="score-icon"><i class="fas fa-xmark"></i></div>
+                <span id="score-x">0</span>
+            </div>
+            <div class="score">
+                <div class="score-icon"><i class="fas fa-handshake"></i></div>
+                <span id="score-draw">0</span>
+            </div>
+            <div class="score o-score">
+                <div class="score-icon"><i class="fas fa-o"></i></div>
+                <span id="score-o">0</span>
+            </div>
+        </div>
+        
+        <div class="status" id="status">دور <span class="player-icon"><i class="fas fa-xmark"></i></span></div>
+        
+        <div class="board" id="board">
+            <div class="cell" data-index="0"></div>
+            <div class="cell" data-index="1"></div>
+            <div class="cell" data-index="2"></div>
+            <div class="cell" data-index="3"></div>
+            <div class="cell" data-index="4"></div>
+            <div class="cell" data-index="5"></div>
+            <div class="cell" data-index="6"></div>
+            <div class="cell" data-index="7"></div>
+            <div class="cell" data-index="8"></div>
+        </div>
+        
+        <div class="ai-controls">
+            <button class="ai-btn" id="ai-hint">
+                <i class="fas fa-lightbulb"></i> مساعدة
+            </button>
+            <button class="ai-btn" id="ai-undo">
+                <i class="fas fa-undo"></i> تراجع
+            </button>
+        </div>
+        
+        <div class="modes">
+            <button class="mode-btn active" data-mode="single">لعب فردي</button>
+            <button class="mode-btn" data-mode="multi">لعب ثنائي</button>
+        </div>
+        
+        <div class="difficulty">
+            <button class="difficulty-btn active" data-difficulty="easy">سهل</button>
+            <button class="difficulty-btn" data-difficulty="medium">متوسط</button>
+            <button class="difficulty-btn" data-difficulty="hard">صعب</button>
+            <button class="difficulty-btn" data-difficulty="expert">خبير</button>
+        </div>
+        
+        <div class="controls">
+            <button id="reset"><i class="fas fa-rotate"></i> إعادة اللعبة</button>
+            <button id="new-game"><i class="fas fa-plus"></i> لعبة جديدة</button>
+            <button id="share"><i class="fas fa-share"></i> مشاركة</button>
+            <button id="credits"><i class="fas fa-user"></i> المصمم</button>
+        </div>
+    </div>
+
+    <div class="tutorial" id="tutorial-btn">
+        <i class="fas fa-question"></i>
+    </div>
+    
+    <div class="tutorial-content" id="tutorial-content">
+        <h3>كيفية اللعب:</h3>
+        <p>• اضغط على أي خلية لوضع علامة X أو O</p>
+        <p>• حاول إنشاء صف أو عمود أو قطري من نفس العلامة</p>
+        <p>• استخدم زر المساعدة للحصول على تلميح</p>
+        <p>• يمكنك التراجع عن الحركة الأخيرة</p>
+    </div>
+    
+    <!-- نافذة المصمم -->
+    <div class="modal" id="credits-modal">
+        <div class="modal-content">
+            <div class="modal-close" id="modal-close">
+                <i class="fas fa-times"></i>
+            </div>
+            <div class="designer-avatar">
+                <i class="fas fa-code"></i>
+            </div>
+            <h2 class="designer-name">ثناوي</h2>
+            <p class="designer-title">مطور ومصمم ويب</p>
+            <p class="designer-description">
+                مطور ومصمم ويب متخصص في إنشاء تطبيقات تفاعلية وجذابة. 
+                هذه اللعبة تم تطويرها باستخدام أحدث تقنيات الويب لتقديم تجربة لعب سلسة وممتعة.
+            </p>
+            <div class="social-links">
+                <a href="#" class="social-link"><i class="fab fa-twitter"></i></a>
+                <a href="#" class="social-link"><i class="fab fa-github"></i></a>
+                <a href="#" class="social-link"><i class="fab fa-linkedin"></i></a>
+                <a href="#" class="social-link"><i class="fas fa-globe"></i></a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // عناصر DOM
+            const cells = document.querySelectorAll('.cell');
+            const status = document.getElementById('status');
+            const resetButton = document.getElementById('reset');
+            const newGameButton = document.getElementById('new-game');
+            const shareButton = document.getElementById('share');
+            const creditsButton = document.getElementById('credits');
+            const scoreX = document.getElementById('score-x');
+            const scoreO = document.getElementById('score-o');
+            const scoreDraw = document.getElementById('score-draw');
+            const difficultyButtons = document.querySelectorAll('.difficulty-btn');
+            const modeButtons = document.querySelectorAll('.mode-btn');
+            const themeToggle = document.getElementById('theme-toggle');
+            const aiHint = document.getElementById('ai-hint');
+            const aiUndo = document.getElementById('ai-undo');
+            const tutorialBtn = document.getElementById('tutorial-btn');
+            const tutorialContent = document.getElementById('tutorial-content');
+            const creditsModal = document.getElementById('credits-modal');
+            const modalClose = document.getElementById('modal-close');
+            const loader = document.getElementById('loader');
+            const gameContainer = document.getElementById('game-container');
+            const progressBar = document.getElementById('progress-bar');
+            
+            // حالة اللعبة
+            let gameState = ['', '', '', '', '', '', '', '', ''];
+            let currentPlayer = 'X';
+            let gameActive = true;
+            let scores = { X: 0, O: 0, draw: 0 };
+            let difficulty = 'easy';
+            let gameMode = 'single';
+            let isDarkMode = false;
+            let moveHistory = [];
+            let isThinking = false;
+            
+            // أنماط الفوز
+            const winningConditions = [
+                [0, 1, 2], [3, 4, 5], [6, 7, 8], // صفوف
+                [0, 3, 6], [1, 4, 7], [2, 5, 8], // أعمدة
+                [0, 4, 8], [2, 4, 6]             // أقطار
+            ];
+            
+            // محاكاة تحميل الصفحة
+            simulateLoading();
+            
+            function simulateLoading() {
+                let progress = 0;
+                const interval = setInterval(() => {
+                    progress += Math.random() * 15;
+                    progressBar.style.width = Math.min(progress, 100) + '%';
+                    
+                    if (progress >= 100) {
+                        clearInterval(interval);
+                        setTimeout(() => {
+                            loader.style.opacity = '0';
+                            setTimeout(() => {
+                                loader.style.display = 'none';
+                                gameContainer.classList.add('show');
+                            }, 500);
+                        }, 500);
+                    }
+                }, 200);
+            }
+            
+            // تهيئة اللعبة
+            initGame();
+            
+            // التعامل مع نقرات الخلايا
+            cells.forEach(cell => {
+                cell.addEventListener('click', handleCellClick);
+            });
+            
+            // الأزرار
+            resetButton.addEventListener('click', resetGame);
+            newGameButton.addEventListener('click', newGame);
+            shareButton.addEventListener('click', shareGame);
+            creditsButton.addEventListener('click', showCredits);
+            aiHint.addEventListener('click', provideHint);
+            aiUndo.addEventListener('click', undoMove);
+            tutorialBtn.addEventListener('click', toggleTutorial);
+            modalClose.addEventListener('click', closeModal);
+            
+            // إغلاق النافذة عند النقر خارج المحتوى
+            creditsModal.addEventListener('click', (e) => {
+                if (e.target === creditsModal) {
+                    closeModal();
+                }
+            });
+            
+            // أزرار مستوى الصعوبة
+            difficultyButtons.forEach(button => {
+                button.addEventListener('click', setDifficulty);
+            });
+            
+            // أزرار وضع اللعب
+            modeButtons.forEach(button => {
+                button.addEventListener('click', setGameMode);
+            });
+            
+            // تبديل الوضع الليلي
+            themeToggle.addEventListener('click', toggleTheme);
+            
+            function initGame() {
+                status.innerHTML = `دور <span class="player-icon">${getPlayerIcon(currentPlayer)}</span>`;
+                updateScoreDisplay();
+                
+                // التحقق من الوضع الليلي في التخزين المحلي
+                if (localStorage.getItem('darkMode') === 'true') {
+                    enableDarkMode();
+                }
+                
+                // تحميل النتائج من التخزين المحلي
+                const savedScores = localStorage.getItem('xo_scores');
+                if (savedScores) {
+                    scores = JSON.parse(savedScores);
+                    updateScoreDisplay();
+                }
+            }
+            
+            function handleCellClick(e) {
+                if (isThinking) return;
+                
+                const clickedCell = e.target;
+                const cellIndex = parseInt(clickedCell.getAttribute('data-index'));
+                
+                // التحقق إذا كانت الخلية محجوزة أو اللعبة غير نشطة
+                if (gameState[cellIndex] !== '' || !gameActive) return;
+                
+                // حفظ الحركة في التاريخ
+                moveHistory.push({
+                    state: [...gameState],
+                    player: currentPlayer,
+                    move: cellIndex
+                });
+                
+                // تحديث حالة اللعبة والخلايا
+                gameState[cellIndex] = currentPlayer;
+                clickedCell.innerHTML = getPlayerIcon(currentPlayer);
+                clickedCell.classList.add(currentPlayer.toLowerCase());
+                
+                // تشغيل صوت النقر
+                playSound('click');
+                createParticles(clickedCell, currentPlayer === 'X' ? '#ff4757' : '#2ed573');
+                
+                // التحقق من الفوز أو التعادل
+                if (checkWin()) {
+                    handleResult(`فاز <span class="player-icon">${getPlayerIcon(currentPlayer)}</span>!`);
+                    updateScore(currentPlayer);
+                    highlightWinningCells();
+                    createConfetti();
+                    playSound('win');
+                } else if (checkDraw()) {
+                    handleResult(`تعادل!`);
+                    updateScore('draw');
+                    playSound('draw');
+                } else {
+                    // تبديل اللاعب
+                    changePlayer();
+                    status.innerHTML = `دور <span class="player-icon">${getPlayerIcon(currentPlayer)}</span>`;
+                    
+                    // إذا كان اللاعب الحالي هو O (الكمبيوتر) وكانت اللعبة نشطة
+                    if (currentPlayer === 'O' && gameActive && gameMode === 'single') {
+                        isThinking = true;
+                        const thinking = document.createElement('div');
+                        thinking.className = 'thinking';
+                        thinking.innerHTML = '<i class="fas fa-brain"></i> جاري التفكير...';
+                        document.querySelector('.board').appendChild(thinking);
+                        
+                        setTimeout(() => {
+                            makeAIMove();
+                            document.querySelector('.board').removeChild(thinking);
+                            isThinking = false;
+                        }, 1000);
+                    }
+                }
+            }
+            
+            function checkWin() {
+                for (let i = 0; i < winningConditions.length; i++) {
+                    const [a, b, c] = winningConditions[i];
+                    if (gameState[a] && gameState[a] === gameState[b] && gameState[a] === gameState[c]) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            
+            function checkDraw() {
+                return !gameState.includes('') && !checkWin();
+            }
+            
+            function handleResult(message) {
+                status.innerHTML = message;
+                gameActive = false;
+            }
+            
+            function changePlayer() {
+                currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+            }
+            
+            function resetGame() {
+                gameState = ['', '', '', '', '', '', '', '', ''];
+                gameActive = true;
+                currentPlayer = 'X';
+                moveHistory = [];
+                status.innerHTML = `دور <span class="player-icon">${getPlayerIcon(currentPlayer)}</span>`;
+                
+                cells.forEach(cell => {
+                    cell.innerHTML = '';
+                    cell.classList.remove('x', 'o', 'win');
+                });
+                
+                playSound('reset');
+            }
+            
+            function newGame() {
+                resetGame();
+                scores = { X: 0, O: 0, draw: 0 };
+                updateScoreDisplay();
+                saveScores();
+                playSound('new-game');
+            }
+            
+            function updateScore(winner) {
+                if (winner === 'draw') {
+                    scores.draw++;
+                } else {
+                    scores[winner]++;
+                }
+                updateScoreDisplay();
+                saveScores();
+            }
+            
+            function updateScoreDisplay() {
+                scoreX.textContent = scores.X;
+                scoreO.textContent = scores.O;
+                scoreDraw.textContent = scores.draw;
+            }
+            
+            function saveScores() {
+                localStorage.setItem('xo_scores', JSON.stringify(scores));
+            }
+            
+            function highlightWinningCells() {
+                for (let i = 0; i < winningConditions.length; i++) {
+                    const [a, b, c] = winningConditions[i];
+                    if (gameState[a] && gameState[a] === gameState[b] && gameState[a] === gameState[c]) {
+                        cells[a].classList.add('win');
+                        cells[b].classList.add('win');
+                        cells[c].classList.add('win');
+                        break;
+                    }
+                }
+            }
+            
+            function setDifficulty(e) {
+                difficulty = e.target.getAttribute('data-difficulty');
+                
+                difficultyButtons.forEach(button => {
+                    button.classList.remove('active');
+                });
+                
+                e.target.classList.add('active');
+                playSound('click');
+            }
+            
+            function setGameMode(e) {
+                gameMode = e.target.getAttribute('data-mode');
+                
+                modeButtons.forEach(button => {
+                    button.classList.remove('active');
+                });
+                
+                e.target.classList.add('active');
+                resetGame();
+                playSound('click');
+            }
+            
+            function makeAIMove() {
+                if (!gameActive || currentPlayer !== 'O') return;
+                
+                let move;
+                
+                switch (difficulty) {
+                    case 'easy':
+                        move = getRandomMove();
+                        break;
+                    case 'medium':
+                        move = Math.random() < 0.5 ? getWinningOrBlockingMove() : getRandomMove();
+                        break;
+                    case 'hard':
+                        move = getWinningOrBlockingMove() || getBestMove();
+                        break;
+                    case 'expert':
+                        move = getBestMoveUsingMinimax();
+                        break;
+                    default:
+                        move = getRandomMove();
+                }
+                
+                if (move !== undefined) {
+                    // حفظ الحركة في التاريخ
+                    moveHistory.push({
+                        state: [...gameState],
+                        player: currentPlayer,
+                        move: move
+                    });
+                    
+                    gameState[move] = 'O';
+                    cells[move].innerHTML = getPlayerIcon('O');
+                    cells[move].classList.add('o');
+                    
+                    // تأثيرات بصرية
+                    createParticles(cells[move], '#2ed573');
+                    
+                    if (checkWin()) {
+                        handleResult(`فاز <span class="player-icon">${getPlayerIcon('O')}</span>!`);
+                        updateScore('O');
+                        highlightWinningCells();
+                        createConfetti();
+                        playSound('win');
+                    } else if (checkDraw()) {
+                        handleResult(`تعادل!`);
+                        updateScore('draw');
+                        playSound('draw');
+                    } else {
+                        changePlayer();
+                        status.innerHTML = `دور <span class="player-icon">${getPlayerIcon(currentPlayer)}</span>`;
+                    }
+                }
+            }
+            
+            function getRandomMove() {
+                const availableMoves = gameState
+                    .map((value, index) => value === '' ? index : null)
+                    .filter(index => index !== null);
+                
+                if (availableMoves.length === 0) return undefined;
+                
+                const randomIndex = Math.floor(Math.random() * availableMoves.length);
+                return availableMoves[randomIndex];
+            }
+            
+            function getWinningOrBlockingMove() {
+                // التحقق إذا كان يمكن الفوز
+                for (let i = 0; i < winningConditions.length; i++) {
+                    const [a, b, c] = winningConditions[i];
+                    const line = [gameState[a], gameState[b], gameState[c]];
+                    
+                    if (line.filter(value => value === 'O').length === 2 && line.includes('')) {
+                        const emptyIndex = line.findIndex(value => value === '');
+                        return [a, b, c][emptyIndex];
+                    }
+                }
+                
+                // التحقق إذا كان يمكن منع الفوز
+                for (let i = 0; i < winningConditions.length; i++) {
+                    const [a, b, c] = winningConditions[i];
+                    const line = [gameState[a], gameState[b], gameState[c]];
+                    
+                    if (line.filter(value => value === 'X').length === 2 && line.includes('')) {
+                        const emptyIndex = line.findIndex(value => value === '');
+                        return [a, b, c][emptyIndex];
+                    }
+                }
+                
+                return null;
+            }
+            
+            function getBestMove() {
+                // مركز اللوحة هو الأفضل إذا كان متاحًا
+                if (gameState[4] === '') return 4;
+                
+                // الزوايا أفضل من الحواف
+                const corners = [0, 2, 6, 8];
+                const availableCorners = corners.filter(index => gameState[index] === '');
+                
+                if (availableCorners.length > 0) {
+                    return availableCorners[Math.floor(Math.random() * availableCorners.length)];
+                }
+                
+                // إذا لم تكن الزوايا متاحة، اختيار أي حركة متاحة
+                return getRandomMove();
+            }
+            
+            function getBestMoveUsingMinimax() {
+                // خوارزمية Minimax للذكاء الاصطناعي المتقدم
+                let bestScore = -Infinity;
+                let bestMove;
+                
+                for (let i = 0; i < 9; i++) {
+                    if (gameState[i] === '') {
+                        gameState[i] = 'O';
+                        let score = minimax(gameState, 0, false);
+                        gameState[i] = '';
+                        
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bestMove = i;
+                        }
+                    }
+                }
+                
+                return bestMove;
+            }
+            
+            function minimax(board, depth, isMaximizing) {
+                // القيم للنتائج المحتملة
+                const scores = {
+                    'X': -10 + depth, // العمق لجعل الذكاء الاصطناعي يفضل الفوز الأسرع
+                    'O': 10 - depth,  // العمق لجعل الذكاء الاصطناعي يتجنب التأخير
+                    'draw': 0
+                };
+                
+                // التحقق من النتائج النهائية
+                if (checkWinForPlayer('O')) return scores['O'];
+                if (checkWinForPlayer('X')) return scores['X'];
+                if (checkDraw()) return scores['draw'];
+                
+                if (isMaximizing) {
+                    let bestScore = -Infinity;
+                    
+                    for (let i = 0; i < 9; i++) {
+                        if (board[i] === '') {
+                            board[i] = 'O';
+                            let score = minimax(board, depth + 1, false);
+                            board[i] = '';
+                            bestScore = Math.max(score, bestScore);
+                        }
+                    }
+                    
+                    return bestScore;
+                } else {
+                    let bestScore = Infinity;
+                    
+                    for (let i = 0; i < 9; i++) {
+                        if (board[i] === '') {
+                            board[i] = 'X';
+                            let score = minimax(board, depth + 1, true);
+                            board[i] = '';
+                            bestScore = Math.min(score, bestScore);
+                        }
+                    }
+                    
+                    return bestScore;
+                }
+            }
+            
+            function checkWinForPlayer(player) {
+                for (let i = 0; i < winningConditions.length; i++) {
+                    const [a, b, c] = winningConditions[i];
+                    if (gameState[a] === player && gameState[b] === player && gameState[c] === player) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            
+            function getPlayerIcon(player) {
+                return player === 'X' ? '<i class="fas fa-xmark"></i>' : '<i class="fas fa-o"></i>';
+            }
+            
+            function toggleTheme() {
+                if (isDarkMode) {
+                    disableDarkMode();
+                } else {
+                    enableDarkMode();
+                }
+                playSound('click');
+            }
+            
+            function enableDarkMode() {
+                document.body.classList.add('dark-mode');
+                themeToggle.innerHTML = '<i class="fas fa-sun"></i>';
+                isDarkMode = true;
+                localStorage.setItem('darkMode', 'true');
+            }
+            
+            function disableDarkMode() {
+                document.body.classList.remove('dark-mode');
+                themeToggle.innerHTML = '<i class="fas fa-moon"></i>';
+                isDarkMode = false;
+                localStorage.setItem('darkMode', 'false');
+            }
+            
+            function shareGame() {
+                if (navigator.share) {
+                    navigator.share({
+                        title: 'لعبة XO الذكية - ثناوي',
+                        text: `تعال ولعب معي لعبة XO الذكية! النتيجة: X: ${scores.X} | O: ${scores.O} | تعادلات: ${scores.draw}`,
+                        url: window.location.href
+                    })
+                    .then(() => console.log('تم المشاركة بنجاح'))
+                    .catch((error) => console.log('Error sharing:', error));
+                } else {
+                    // Fallback for browsers that don't support Web Share API
+                    navigator.clipboard.writeText(window.location.href)
+                        .then(() => alert('تم نسخ الرابط إلى الحافظة!'))
+                        .catch(err => console.error('Failed to copy: ', err));
+                }
+                playSound('click');
+            }
+            
+            function showCredits() {
+                creditsModal.classList.add('show');
+                playSound('click');
+            }
+            
+            function closeModal() {
+                creditsModal.classList.remove('show');
+            }
+            
+            function playSound(type) {
+                // يمكن إضافة أصوات حقيقية هنا
+                console.log(`Playing sound: ${type}`);
+            }
+            
+            function createConfetti() {
+                for (let i = 0; i < 100; i++) {
+                    const confetti = document.createElement('div');
+                    confetti.className = 'confetti';
+                    confetti.style.left = Math.random() * 100 + 'vw';
+                    confetti.style.backgroundColor = getRandomColor();
+                    confetti.style.animationDuration = (Math.random() * 3 + 2) + 's';
+                    confetti.style.width = (Math.random() * 10 + 5) + 'px';
+                    confetti.style.height = (Math.random() * 10 + 5) + 'px';
+                    confetti.style.setProperty('--drift', Math.random() * 2 - 1);
+                    document.body.appendChild(confetti);
+                    
+                    setTimeout(() => {
+                        confetti.remove();
+                    }, 5000);
+                }
+            }
+            
+            function createParticles(element, color) {
+                const rect = element.getBoundingClientRect();
+                const centerX = rect.left + rect.width / 2;
+                const centerY = rect.top + rect.height / 2;
+                
+                for (let i = 0; i < 15; i++) {
+                    const particle = document.createElement('div');
+                    particle.className = 'particle';
+                    particle.style.left = centerX + 'px';
+                    particle.style.top = centerY + 'px';
+                    particle.style.backgroundColor = color;
+                    particle.style.setProperty('--tx', (Math.random() * 100 - 50) + 'px');
+                    particle.style.setProperty('--ty', (Math.random() * 100 - 50) + 'px');
+                    document.body.appendChild(particle);
+                    
+                    setTimeout(() => {
+                        particle.remove();
+                    }, 3000);
+                }
+            }
+            
+            function getRandomColor() {
+                const colors = ['#ff4757', '#2ed573', '#3742fa', '#ffa502', '#8e44ad', '#3498db'];
+                return colors[Math.floor(Math.random() * colors.length)];
+            }
+            
+            function provideHint() {
+                if (!gameActive || currentPlayer !== 'X' || gameMode !== 'single') return;
+                
+                let hintMove;
+                
+                switch (difficulty) {
+                    case 'easy':
+                        hintMove = getRandomMove();
+                        break;
+                    case 'medium':
+                        hintMove = getWinningOrBlockingMove() || getRandomMove();
+                        break;
+                    case 'hard':
+                    case 'expert':
+                        hintMove = getBestMoveUsingMinimax();
+                        break;
+                    default:
+                        hintMove = getRandomMove();
+                }
+                
+                if (hintMove !== undefined) {
+                    // إظهار التلميح بتأثير بصري
+                    cells[hintMove].style.boxShadow = '0 0 20px #ffdd59';
+                    cells[hintMove].style.transform = 'scale(1.1)';
+                    
+                    setTimeout(() => {
+                        cells[hintMove].style.boxShadow = '';
+                        cells[hintMove].style.transform = '';
+                    }, 2000);
+                    
+                    playSound('hint');
+                }
+            }
+            
+            function undoMove() {
+                if (moveHistory.length === 0 || !gameActive) return;
+                
+                // التراجع عن الحركة الأخيرة
+                const lastMove = moveHistory.pop();
+                gameState = lastMove.state;
+                currentPlayer = lastMove.player;
+                
+                // تحديث الواجهة
+                cells.forEach((cell, index) => {
+                    cell.innerHTML = gameState[index] ? getPlayerIcon(gameState[index]) : '';
+                    cell.classList.remove('x', 'o', 'win');
+                    if (gameState[index]) {
+                        cell.classList.add(gameState[index].toLowerCase());
+                    }
+                });
+                
+                gameActive = true;
+                status.innerHTML = `دور <span class="player-icon">${getPlayerIcon(currentPlayer)}</span>`;
+                
+                playSound('undo');
+            }
+            
+            function toggleTutorial() {
+                tutorialContent.classList.toggle('show');
+            }
+        });
+    </script>
+</body>
+</html>
